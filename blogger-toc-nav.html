@@ -1,0 +1,255 @@
+<!-- 将此代码复制到 Blogger 文章的 HTML 模式中 -->
+
+<!-- TOC 导航栏容器 -->
+<div id="toc-container"></div>
+
+<style>
+/* TOC 导航栏样式 */
+#toc-container {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0 30px 0;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.toc-title {
+    font-size: 20px;
+    font-weight: bold;
+    color: #2c3e50;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 3px solid #3498db;
+}
+
+.toc-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+}
+
+.toc-list li {
+    margin: 6px 0;
+    line-height: 1.6;
+}
+
+.toc-list a {
+    text-decoration: none;
+    color: #495057;
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.toc-list a:hover {
+    background: #e3f2fd;
+    color: #1976d2;
+    padding-left: 12px;
+}
+
+.toc-list a.active {
+    background: #3498db;
+    color: white;
+    font-weight: 500;
+}
+
+/* H1 级别 - 无缩进 */
+.toc-h1 > a {
+    font-weight: 600;
+    font-size: 15px;
+    color: #2c3e50;
+}
+
+/* H2 级别 - 一级缩进 */
+.toc-h2 {
+    padding-left: 20px;
+}
+
+.toc-h2 > a {
+    font-size: 14px;
+}
+
+/* H3 级别 - 二级缩进 */
+.toc-h3 {
+    padding-left: 40px;
+}
+
+.toc-h3 > a {
+    font-size: 13px;
+    color: #6c757d;
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+    #toc-container {
+        padding: 15px;
+    }
+    
+    .toc-h2 {
+        padding-left: 15px;
+    }
+    
+    .toc-h3 {
+        padding-left: 30px;
+    }
+}
+</style>
+
+<script>
+(function() {
+    'use strict';
+    
+    // 等待页面加载完成
+    function initTOC() {
+        const tocContainer = document.getElementById('toc-container');
+        
+        // 查找文章内容区域（Blogger 通常使用这些类名）
+        const contentSelectors = [
+            '.post-body',
+            '.entry-content', 
+            'article',
+            '.article-content',
+            '[itemprop="articleBody"]'
+        ];
+        
+        let articleContent = null;
+        for (let selector of contentSelectors) {
+            articleContent = document.querySelector(selector);
+            if (articleContent) break;
+        }
+        
+        // 如果找不到文章内容，使用整个页面
+        if (!articleContent) {
+            articleContent = document.body;
+        }
+        
+        // 获取所有标题
+        const headings = articleContent.querySelectorAll('h1, h2, h3');
+        
+        // 如果没有标题，隐藏 TOC
+        if (headings.length === 0) {
+            tocContainer.style.display = 'none';
+            return;
+        }
+        
+        // 创建 TOC 结构
+        const tocTitle = document.createElement('div');
+        tocTitle.className = 'toc-title';
+        tocTitle.innerHTML = '📑 目录';
+        
+        const tocList = document.createElement('ul');
+        tocList.className = 'toc-list';
+        
+        // 遍历标题生成目录项
+        headings.forEach((heading, index) => {
+            // 跳过 TOC 容器之前的标题（避免重复）
+            if (tocContainer.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_PRECEDING) {
+                return;
+            }
+            
+            // 为标题添加 ID
+            if (!heading.id) {
+                heading.id = 'toc-heading-' + index;
+            }
+            
+            // 创建目录项
+            const li = document.createElement('li');
+            const level = heading.tagName.toLowerCase();
+            li.className = 'toc-' + level;
+            
+            const a = document.createElement('a');
+            a.href = '#' + heading.id;
+            a.textContent = heading.textContent;
+            a.setAttribute('data-heading-id', heading.id);
+            
+            // 点击平滑滚动
+            a.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.getElementById(this.getAttribute('data-heading-id'));
+                if (target) {
+                    // 计算偏移量（避免被固定头部遮挡）
+                    const offset = 80;
+                    const targetPosition = target.getBoundingClientRect().top + window.pageYOffset - offset;
+                    
+                    window.scrollTo({
+                        top: targetPosition,
+                        behavior: 'smooth'
+                    });
+                    
+                    // 更新活动状态
+                    document.querySelectorAll('.toc-list a').forEach(link => {
+                        link.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                }
+            });
+            
+            li.appendChild(a);
+            tocList.appendChild(li);
+        });
+        
+        // 组装 TOC
+        tocContainer.appendChild(tocTitle);
+        tocContainer.appendChild(tocList);
+        
+        // 监听滚动，高亮当前章节
+        let ticking = false;
+        window.addEventListener('scroll', function() {
+            if (!ticking) {
+                window.requestAnimationFrame(function() {
+                    highlightCurrentSection(headings);
+                    ticking = false;
+                });
+                ticking = true;
+            }
+        });
+        
+        // 初始高亮
+        highlightCurrentSection(headings);
+    }
+    
+    // 高亮当前阅读位置
+    function highlightCurrentSection(headings) {
+        const scrollPosition = window.scrollY + 100;
+        let currentHeading = null;
+        
+        // 找到当前滚动位置对应的标题
+        headings.forEach(heading => {
+            if (heading.offsetTop <= scrollPosition) {
+                currentHeading = heading;
+            }
+        });
+        
+        // 更新高亮
+        const tocLinks = document.querySelectorAll('.toc-list a');
+        tocLinks.forEach(link => {
+            link.classList.remove('active');
+            if (currentHeading && link.getAttribute('data-heading-id') === currentHeading.id) {
+                link.classList.add('active');
+            }
+        });
+    }
+    
+    // 页面加载完成后初始化
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initTOC);
+    } else {
+        initTOC();
+    }
+})();
+</script>
+
+<!-- 
+使用说明：
+1. 在 Blogger 编辑器中切换到 HTML 模式
+2. 将此代码复制到文章开头（在第一个标题之前）
+3. 发布或预览文章即可看到自动生成的目录
+
+注意事项：
+- 代码会自动查找文章中的 h1, h2, h3 标题
+- 如果文章中没有标题，目录会自动隐藏
+- 点击目录项会平滑滚动到对应位置
+- 滚动页面时会自动高亮当前阅读的章节
+-->
